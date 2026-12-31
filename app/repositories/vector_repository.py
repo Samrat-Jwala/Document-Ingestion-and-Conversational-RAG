@@ -1,0 +1,81 @@
+
+import uuid
+
+from qdrant_client import QdrantClient, models
+
+from app.core.config import settings
+
+
+class VectorRepository:
+
+    def __init__(self):
+        self.client = QdrantClient(url=settings.QDRANT_URL)
+        self.collection_name = "document_chunks"
+
+    def create_collection(self, vector_size: int) -> None:
+        if not self.client.collection_exists(self.collection_name):
+            self.client.create_collection(
+                collection_name=self.collection_name,
+                vectors_config=models.VectorParams(
+                    size=vector_size,
+                    distance=models.Distance.COSINE,
+                ),
+            )
+
+    def upsert_vectors(
+        self,
+        vectors: list[list[float]],
+        chunk_ids: list[uuid.UUID],
+        document_ids: list[uuid.UUID],
+        texts: list[str],
+    ) -> None:
+        points = [
+            models.PointStruct(
+                id=str(chunk_id),
+                vector=vector,
+                payload={
+                    "chunk_id": str(chunk_id),
+                    "document_id": str(document_id),
+                    "text": text,
+                },
+            )
+            for vector, chunk_id, document_id, text
+            in zip(vectors, chunk_ids, document_ids, texts, strict=True)
+        ]
+
+        self.client.upsert(
+            collection_name=self.collection_name,
+            points=points,
+        )
+
+    def search(
+        self,
+        query_vector: list[float],
+        limit: int = 5,
+    ):
+        return self.client.query_points(
+            collection_name=self.collection_name,
+            query=query_vector,
+            limit=limit,
+            with_payload=True,
+        ).points
+
+    def delete_by_document_id(self, document_id: uuid.UUID) -> None:
+        self.client.delete(
+            collection_name=self.collection_name,
+            points_selector=models.FilterSelector(
+                filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="document_id",
+                            match=models.MatchValue(
+                                value=str(document_id)
+                            ),
+                        )
+                    ]
+                )
+            ),
+        )
+
+
+vector_repository = VectorRepository()
