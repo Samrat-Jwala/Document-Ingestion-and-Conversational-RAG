@@ -10,6 +10,11 @@ class Settings(BaseSettings):
     REDIS_URL: str
     QDRANT_URL: str
 
+    EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+
+    CHUNK_SIZE: int = 500
+    CHUNK_OVERLAP: int = 50
+
     GROQ_API_KEY: str = ""
 
     model_config = SettingsConfigDict(
