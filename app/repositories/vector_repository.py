@@ -48,17 +48,37 @@ class VectorRepository:
             points=points,
         )
 
+    
     def search(
-        self,
-        query_vector: list[float],
-        limit: int = 5,
+    self,
+    query_vector: list[float],
+    limit: int = 5,
+    document_id: str | None = None,
+    score_threshold: float | None = None,
     ):
-        return self.client.query_points(
-            collection_name=self.collection_name,
-            query=query_vector,
-            limit=limit,
-            with_payload=True,
-        ).points
+        query_filter = None
+
+        if document_id:
+            query_filter = models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="document_id",
+                        match=models.MatchValue(value=document_id),
+                    )
+                ]
+            )
+
+        results = self.client.query_points(
+        collection_name=self.collection_name,
+        query=query_vector,
+        query_filter=query_filter,
+        limit=limit,
+        with_payload=True,
+        score_threshold=score_threshold,
+        )
+
+        return results.points
+
 
     def delete_by_document_id(self, document_id: uuid.UUID) -> None:
         self.client.delete(
