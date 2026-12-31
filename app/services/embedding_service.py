@@ -10,9 +10,11 @@ class EmbeddingService:
         self.model = SentenceTransformer(settings.EMBEDDING_MODEL)
         self.vector_size = self.model.get_embedding_dimension()
 
+    # returns vector dimensions
     def get_embedding_dimension(self) -> int:
         return self.vector_size
 
+    #validates input text and converts and normalizes embeddings and reurns list of vectors
     def generate_embedding(self, text: str) -> list[float]:
         self.validate_texts([text])
         embedding = self.model.encode(
@@ -22,6 +24,7 @@ class EmbeddingService:
         )
         return embedding.tolist()
 
+    # process embeddings in a batch of 32 reurns a list of vectors
     def generate_embeddings(self, texts: list[str]) -> list[list[float]]:
         self.validate_texts(texts)
         embeddings = self.model.encode(
@@ -33,7 +36,7 @@ class EmbeddingService:
         )
         return embeddings.tolist()
 
-    
+    # counts number of tokens in the text using the embedding model's tokenizer
     def count_tokens(self, text: str) -> int:
         tokens = self.model.tokenizer(
             text,
@@ -42,7 +45,7 @@ class EmbeddingService:
         )
         return len(tokens["input_ids"])
 
-
+    # checks whether each text exceeds the model's max token limit
     def validate_texts(self, texts: list[str]) -> None:
         for index, text in enumerate(texts):
             token_count = self.count_tokens(text)

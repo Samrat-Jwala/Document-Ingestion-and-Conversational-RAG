@@ -8,10 +8,12 @@ from app.core.config import settings
 
 class VectorRepository:
 
+    #Connects to Qdrant using the configured URL and collection name is document_chunks.
     def __init__(self):
         self.client = QdrantClient(url=settings.QDRANT_URL)
         self.collection_name = "document_chunks"
 
+    #Creates a Qdrant collection if it doesn't already exist.
     def create_collection(self, vector_size: int) -> None:
         if not self.client.collection_exists(self.collection_name):
             self.client.create_collection(
@@ -22,6 +24,7 @@ class VectorRepository:
                 ),
             )
 
+    # Stores document chunk embeddings in Qdrant and saves each chunk's id, docu id, and text as payload
     def upsert_vectors(
         self,
         vectors: list[list[float]],
@@ -48,7 +51,7 @@ class VectorRepository:
             points=points,
         )
 
-    
+    # Searches for the most similar document chunks using a query vector
     def search(
     self,
     query_vector: list[float],
@@ -79,7 +82,7 @@ class VectorRepository:
 
         return results.points
 
-
+    # Deletes all stored chunks belonging to specific document
     def delete_by_document_id(self, document_id: uuid.UUID) -> None:
         self.client.delete(
             collection_name=self.collection_name,

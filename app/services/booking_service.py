@@ -1,4 +1,5 @@
-
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from datetime import date
 from sqlalchemy.orm import Session
 
@@ -109,8 +110,21 @@ class BookingService:
         state.setdefault("timezone", self.DEFAULT_TIMEZONE)
         details = BookingDetails.model_validate(state)
 
-        if details.interview_date < date.today():
-            raise ValueError("Interview date cannot be in the past.")
+        problem = self.check_schedule(details)
+        if problem:
+            field, text = problem
+            existing.pop(field, None)
+            existing["_status"] = "collecting_details"
+            redis_service.save_booking_state(conversation_id, existing)
+            return {
+                "status": "collecting_details",
+                "message": text,
+                "booking_details": existing,
+            }
+
+        problem = self.check_schedule(details)
+        if problem:
+            raise ValueError(problem[1])
 
         booking = Booking(
             candidate_name=details.candidate_name,
@@ -145,6 +159,22 @@ class BookingService:
                 "status": booking.status,
             },
         }
+        
+    def check_schedule(self, details: BookingDetails) -> tuple[str, str] | None:
+        try:
+            tz = ZoneInfo(details.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            return "timezone", "Please give a timezone such as Asia/Kathmandu."
+
+        now = datetime.now(tz)
+        if details.interview_date < now.date():
+            return "interview_date", "That date is in the past. Which future date works?"
+
+        start = datetime.combine(details.interview_date, details.interview_time, tzinfo=tz)
+        if start <= now:
+            return "interview_time", "That time has passed. Which later time works?"
+
+        return None
 
 
 booking_service = BookingService()

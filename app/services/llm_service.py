@@ -1,7 +1,9 @@
 from groq import Groq
 from app.core.config import settings
 import json
-
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from pydantic import ValidationError
 from app.schemas.booking import BookingExtraction
 
 class LLMService:
@@ -130,20 +132,28 @@ class LLMService:
             },
         ]
 
+        today = datetime.now(ZoneInfo("Asia/Kathmandu")).date()
+        messages[0]["content"] += (
+            f"\nToday is {today}. Return timezone as an IANA name, "
+            "such as Asia/Kathmandu."
+        )
+
         response = self.client.chat.completions.create(
             model=settings.GROQ_MODEL,
             messages=messages,
             temperature=0,
+            response_format={"type": "json_object"},
         )
 
-        content = response.choices[0].message.content
-
-        if not content:
-            raise ValueError("The LLM returned an empty response.")
-
-        extracted = json.loads(content)
-
-        return BookingExtraction.model_validate(extracted)
+        try:
+            content = response.choices[0].message.content or ""
+            return BookingExtraction.model_validate(json.loads(content))
+        except (json.JSONDecodeError, ValidationError):
+            # Keep the saved details; the user will be asked for what's missing
+            return BookingExtraction.model_validate(dict.fromkeys(
+                ["candidate_name", "email", "interview_date",
+                 "interview_time", "timezone"]
+            ))
     
     def detect_booking_intent(
         self,
@@ -177,6 +187,29 @@ class LLMService:
         result = response.choices[0].message.content or ""
 
         return result.strip().upper() == "BOOKING"
+    
+    def classify_booking_message(self, message: str, history: list[dict]) -> str:
+        response = self.client.chat.completions.create(
+            model=settings.GROQ_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "An interview booking is in progress. Classify the latest "
+                        "message. Return only one word:\n"
+                        "BOOKING - gives or corrects name, email, date, time or timezone, "
+                        "or asks about this booking\n"
+                        "CANCEL - wants to stop or cancel the booking\n"
+                        "QUESTION - asks about something else"
+                    ),
+                },
+                *history[-6:],
+                {"role": "user", "content": message},
+            ],
+            temperature=0,
+        )
+        result = (response.choices[0].message.content or "").strip().upper()
+        return result if result in {"BOOKING", "CANCEL", "QUESTION"} else "BOOKING"
 
 
 

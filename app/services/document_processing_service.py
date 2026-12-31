@@ -11,7 +11,7 @@ from app.core.config import settings
 
 class DocumentProcessingService:
     
-
+    # reads pdf txt files extracts and cleans it and also rejects unsupported file format
     def extract_text(self, file_path: str) -> str:
         path = Path(file_path)
         extension = path.suffix.lower()
@@ -33,12 +33,14 @@ class DocumentProcessingService:
 
         return self.clean_text(text)
 
+    # Uses regular expression to clean text
     def clean_text(self, text: str) -> str:
         text = text.replace("\x00", "")
         text = re.sub(r"[ \t]+", " ", text)
         text = re.sub(r"\n{3,}", "\n\n", text)
         return text.strip()
 
+    # splits large text into smaller chunks
     def recursive_chunking(self, text: str) -> list[str]:
         splitter = RecursiveCharacterTextSplitter(
             chunk_size=settings.CHUNK_SIZE,
@@ -48,7 +50,7 @@ class DocumentProcessingService:
 
         return splitter.split_text(text)
 
-    
+    # splits text based on paragraphs returns chunk 
     def paragraph_chunking(self, text: str) -> list[str]:
         paragraphs = [
             paragraph.strip()
@@ -92,6 +94,8 @@ class DocumentProcessingService:
             chunks.append(current_chunk)
 
         return chunks
+
+    # selects either recursive or paragraph chunking returns processedchunk object's list
     def create_processed_chunks(
         self,
         text: str,

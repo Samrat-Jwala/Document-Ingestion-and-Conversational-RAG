@@ -38,54 +38,32 @@ class RAGService:
         state = redis_service.get_booking_state(conversation_id)
 
         result = None
+        intent = None
 
-        # Continue an existing booking workflow.
         if state:
-            status = state.get("_status")
-            normalized = " ".join(query.lower().strip().split())
+            normalized = " ".join(query.lower().split()).rstrip(".!")
+            awaiting = state.get("_status") == "awaiting_confirmation"
 
-            if status == "awaiting_confirmation":
-                if normalized in self.AFFIRMATIVE:
-                    if db is None:
-                        raise ValueError("Database session is required.")
-
-                    result = booking_service.confirm_booking(
-                        db=db,
-                        conversation_id=conversation_id,
-                        confirmed=True,
-                    )
-
-                elif normalized in self.NEGATIVE:
-                    result = booking_service.confirm_booking(
-                        db=db,
-                        conversation_id=conversation_id,
-                        confirmed=False,
-                    )
-
-                else:
-                    result = booking_service.collect_details(
-                        conversation_id=conversation_id,
-                        message=query,
-                        history=history,
-                    )
-
+            if awaiting and normalized in self.AFFIRMATIVE:
+                if db is None:
+                    raise ValueError("Database session is required.")
+                result = booking_service.confirm_booking(db, conversation_id, True)
             else:
-                result = booking_service.collect_details(
-                    conversation_id=conversation_id,
-                    message=query,
-                    history=history,
-                )
+                if normalized in self.NEGATIVE:
+                    intent = "CANCEL"
+                else:
+                    intent = llm_service.classify_booking_message(query, history)
 
-        # Detect a new booking request.
+                if intent == "CANCEL":
+                    result = booking_service.confirm_booking(db, conversation_id, False)
+                elif intent == "BOOKING":
+                    result = booking_service.collect_details(conversation_id, query, history)
+
         elif llm_service.detect_booking_intent(query, history):
-            result = booking_service.collect_details(
-                conversation_id=conversation_id,
-                message=query,
-                history=history,
-            )
+            result = booking_service.collect_details(conversation_id, query, history)
 
         # Normal RAG question.
-        else:
+        if result is None:
             search_query = llm_service.rewrite_query(query, history)
 
             chunks = retrieval_service.retrieve(
