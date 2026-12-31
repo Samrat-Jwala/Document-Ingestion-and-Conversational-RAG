@@ -1,0 +1,11 @@
+Artificial Intelligence
+
+Artificial intelligence is a field of computer science that focuses on building systems capable of performing tasks that typically require human intelligence.
+
+Machine Learning
+
+Machine learning is a subset of artificial intelligence. It enables computers to learn patterns from data and make predictions without being explicitly programmed.
+
+Retrieval Augmented Generation
+
+Retrieval Augmented Generation combines information retrieval with large language models. It retrieves relevant documents and uses them as context when generating answers.

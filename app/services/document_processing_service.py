@@ -4,11 +4,13 @@ from pathlib import Path
 
 import pymupdf
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
+from app.schemas.chunk import ProcessedChunk
+from app.services.embedding_service import embedding_service
 from app.core.config import settings
 
 
 class DocumentProcessingService:
+    
 
     def extract_text(self, file_path: str) -> str:
         path = Path(file_path)
@@ -90,6 +92,34 @@ class DocumentProcessingService:
             chunks.append(current_chunk)
 
         return chunks
+    def create_processed_chunks(
+        self,
+        text: str,
+        strategy: str,
+    ) -> list[ProcessedChunk]:
+
+        if strategy == "recursive":
+            chunks = self.recursive_chunking(text)
+
+        elif strategy == "paragraph":
+            chunks = self.paragraph_chunking(text)
+
+        else:
+            raise ValueError(f"Unsupported chunking strategy: {strategy}")
+
+        embedding_service.validate_texts(chunks)
+
+        return [
+            ProcessedChunk(
+                chunk_index=index,
+                chunk_text=chunk,
+                token_count=embedding_service.count_tokens(chunk),
+                metadata={
+                    "chunking_strategy": strategy,
+                },
+            )
+            for index, chunk in enumerate(chunks)
+        ]
 
 
 document_processing_service = DocumentProcessingService()

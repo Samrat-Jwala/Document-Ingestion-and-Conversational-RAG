@@ -25,7 +25,7 @@ class Document(Base):
             name="check_document_status",
         ),
         CheckConstraint(
-            "chunking_strategy IN ('recursive', 'fixed_size')",
+            "chunking_strategy IN ('recursive', 'paragraph')",
             name="check_chunking_strategy",
         ),
         CheckConstraint(
