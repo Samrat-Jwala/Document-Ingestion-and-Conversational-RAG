@@ -39,7 +39,6 @@ The application follows a modular architecture consisting of API, service, repos
 
 ```bash
 git clone <repository-url>
-cd Palmmind-hiring
 ```
 
 ### 2. Create and Activate a Virtual Environment
